@@ -9,14 +9,14 @@ Pod::Spec.new do |s|
   s.description    = package['description']
   s.license        = package['license']
   s.author         = package['author']
-  s.homepage       = "https://github.com/xiqi/react-native-live-audio-stream"
-  s.source         = { :git => 'https://github.com/xiqi/react-native-live-audio-stream.git' }
+  s.homepage       = "https://github.com/hmones/react-native-live-audio-stream"
+  s.source         = { :git => 'https://github.com/hmones/react-native-live-audio-stream.git' }
 
   s.requires_arc   = true
   s.ios.deployment_target = '8.0'
 
   s.preserve_paths = 'README.md', 'package.json', 'index.js'
-  s.source_files   = 'iOS/*.{h,m}'
+  s.source_files   = 'ios/*.{h,m}'
 
   s.dependency 'React'
 end

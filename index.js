@@ -9,7 +9,8 @@ AudioRecord.start = () => RNLiveAudioStream.start();
 AudioRecord.stop = () => RNLiveAudioStream.stop();
 
 const eventsMap = {
-  data: 'data'
+  data: 'data',
+  error: 'error'
 };
 
 AudioRecord.on = (event, callback) => {

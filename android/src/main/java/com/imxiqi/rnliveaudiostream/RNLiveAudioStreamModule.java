@@ -27,7 +27,8 @@ public class RNLiveAudioStreamModule extends ReactContextBaseJavaModule {
 
     private AudioRecord recorder;
     private int bufferSize;
-    private boolean isRecording;
+    private volatile boolean isRecording;
+    private Thread recordingThread;
 
     public RNLiveAudioStreamModule(ReactApplicationContext reactContext) {
         super(reactContext);
@@ -41,6 +42,12 @@ public class RNLiveAudioStreamModule extends ReactContextBaseJavaModule {
 
     @ReactMethod
     public void init(ReadableMap options) {
+        try {
+            releaseRecorder();
+        } catch (Exception e) {
+            reactContext.getJSModule(DeviceEventManagerModule.RCTDeviceEventEmitter.class).emit("error", e.getMessage());
+            return;
+        }
         sampleRateInHz = 44100;
         if (options.hasKey("sampleRate")) {
             sampleRateInHz = options.getInt("sampleRate");
@@ -68,41 +75,74 @@ public class RNLiveAudioStreamModule extends ReactContextBaseJavaModule {
         isRecording = false;
         eventEmitter = reactContext.getJSModule(DeviceEventManagerModule.RCTDeviceEventEmitter.class);
 
-        bufferSize = AudioRecord.getMinBufferSize(sampleRateInHz, channelConfig, audioFormat);
+        int minBufferSize = AudioRecord.getMinBufferSize(sampleRateInHz, channelConfig, audioFormat);
+        if (minBufferSize == AudioRecord.ERROR || minBufferSize == AudioRecord.ERROR_BAD_VALUE) {
+            Log.e("RNLiveAudioStream", "init: unsupported audio config on this device");
+            eventEmitter.emit("error", "Unsupported audio config on this device");
+            return;
+        }
 
+        bufferSize = minBufferSize;
         if (options.hasKey("bufferSize")) {
             bufferSize = Math.max(bufferSize, options.getInt("bufferSize"));
         }
 
+        // Release any previous recorder before creating a new one
+        if (recorder != null) {
+            try {
+                recorder.release();
+            } catch (Exception e) {
+                Log.w("RNLiveAudioStream", "init: release of previous recorder failed", e);
+            }
+            recorder = null;
+        }
+
         int recordingBufferSize = bufferSize * 3;
         recorder = new AudioRecord(audioSource, sampleRateInHz, channelConfig, audioFormat, recordingBufferSize);
+
+        if (recorder.getState() != AudioRecord.STATE_INITIALIZED) {
+            Log.e("RNLiveAudioStream", "init: AudioRecord failed to initialize");
+            recorder.release();
+            recorder = null;
+            eventEmitter.emit("error", "AudioRecord failed to initialize");
+        }
     }
 
     @ReactMethod
     public void start() {
+        if (recorder == null || recorder.getState() != AudioRecord.STATE_INITIALIZED) {
+            Log.e("RNLiveAudioStream", "start: recorder not initialized, aborting");
+            if (eventEmitter != null) {
+                eventEmitter.emit("error", "AudioRecord not initialized");
+            }
+            return;
+        }
+
+        if (isRecording) return;
+
         isRecording = true;
         recorder.startRecording();
 
-        Thread recordingThread = new Thread(new Runnable() {
+        final AudioRecord activeRecorder = recorder;
+        recordingThread = new Thread(new Runnable() {
             public void run() {
                 try {
                     int bytesRead;
-                    int count = 0;
                     String base64Data;
                     byte[] buffer = new byte[bufferSize];
 
-                    while (isRecording) {
-                        bytesRead = recorder.read(buffer, 0, buffer.length);
+                    while (isRecording && recorder == activeRecorder) {
+                        bytesRead = activeRecorder.read(buffer, 0, buffer.length);
+                        if (bytesRead < 0 && isRecording) throw new IllegalStateException("Microphone read failed: " + bytesRead);
 
-                        // skip first 2 buffers to eliminate "click sound"
-                        if (bytesRead > 0 && ++count > 2) {
-                            base64Data = Base64.encodeToString(buffer, Base64.NO_WRAP);
+                        if (bytesRead > 0 && isRecording) {
+                            base64Data = Base64.encodeToString(buffer, 0, bytesRead, Base64.NO_WRAP);
                             eventEmitter.emit("data", base64Data);
                         }
                     }
-                    recorder.stop();
+
                 } catch (Exception e) {
-                    e.printStackTrace();
+                    if (isRecording) eventEmitter.emit("error", e.getMessage());
                 }
             }
         });
@@ -112,6 +152,28 @@ public class RNLiveAudioStreamModule extends ReactContextBaseJavaModule {
 
     @ReactMethod
     public void stop(Promise promise) {
+        try {
+            releaseRecorder();
+            promise.resolve(null);
+        } catch (Exception e) {
+            promise.reject("capture_stop_failed", e);
+        }
+    }
+
+    private void releaseRecorder() throws InterruptedException {
         isRecording = false;
+        final AudioRecord previous = recorder;
+        if (previous != null && previous.getRecordingState() == AudioRecord.RECORDSTATE_RECORDING) {
+            previous.stop(); // Unblock the worker's blocking read before joining it.
+        }
+        if (recordingThread != null) {
+            recordingThread.join(2000);
+            if (recordingThread.isAlive()) throw new IllegalStateException("Microphone capture did not stop");
+            recordingThread = null;
+        }
+        if (previous != null) {
+            previous.release();
+            recorder = null;
+        }
     }
 }

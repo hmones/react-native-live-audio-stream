@@ -3,7 +3,8 @@ declare module "react-native-live-audio-stream" {
     init: (options: Options) => void
     start: () => void
     stop: () => Promise<string>
-    on: (event: "data", callback: (data: string) => void) => void
+    on(event: "data", callback: (data: string) => void): void
+    on(event: "error", callback: (message: string) => void): void
   }
 
   export interface Options {

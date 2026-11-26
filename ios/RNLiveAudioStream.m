@@ -40,6 +40,7 @@ RCT_EXPORT_METHOD(start) {
     }
     if (!success || error != nil) {
         RCTLog(@"[RNLiveAudioStream] Problem setting up AVAudioSession category and mode. Error: %@", error);
+        [self sendEventWithName:@"error" body:[error localizedDescription] ?: @"Failed to configure audio session"];
         return;
     }
 
@@ -48,6 +49,7 @@ RCT_EXPORT_METHOD(start) {
     OSStatus status = AudioQueueNewInput(&_recordState.mDataFormat, HandleInputBuffer, &_recordState, NULL, NULL, 0, &_recordState.mQueue);
     if (status != 0) {
         RCTLog(@"[RNLiveAudioStream] Record Failed. Cannot initialize AudioQueueNewInput. status: %i", (int) status);
+        [self sendEventWithName:@"error" body:[NSString stringWithFormat:@"AudioQueueNewInput failed with status: %i", (int) status]];
         return;
     }
 
@@ -92,7 +94,7 @@ void HandleInputBuffer(void *inUserData,
 }
 
 - (NSArray<NSString *> *)supportedEvents {
-    return @[@"data"];
+    return @[@"data", @"error"];
 }
 
 - (void)dealloc {

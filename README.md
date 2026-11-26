@@ -1,3 +1,20 @@
+# QuranLingo live audio stream fork
+
+Published as `@quranlingoapp/react-native-live-audio-stream`. This fork maintains
+microphone lifecycle fixes for QuranLingo. The original MIT licence and author
+attribution are preserved. Native module and CocoaPods names remain `RNLiveAudioStream`.
+
+Install with an alias to preserve the existing JavaScript imports:
+
+```bash
+npm install --save-exact react-native-live-audio-stream@npm:@quranlingoapp/react-native-live-audio-stream@1.1.2
+```
+
+Rebuild the native app after installation. Do not apply the old mobile
+`react-native-live-audio-stream+1.1.1.patch` to this fork.
+
+## Original documentation
+
 
 # react-native-live-audio-stream
 [![npm](https://img.shields.io/npm/v/react-native-live-audio-stream)](https://www.npmjs.com/package/react-native-live-audio-stream)

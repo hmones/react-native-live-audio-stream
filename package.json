@@ -1,6 +1,6 @@
 {
-  "name": "react-native-live-audio-stream",
-  "version": "1.1.1",
+  "name": "@quranlingoapp/react-native-live-audio-stream",
+  "version": "1.1.2",
   "description": "Get live audio stream data for React Native",
   "license": "MIT",
   "keywords": [
@@ -12,14 +12,13 @@
     "voice"
   ],
   "main": "index.js",
-  "homepage": "https://github.com/xiqi/react-native-live-audio-stream",
+  "homepage": "https://github.com/hmones/react-native-live-audio-stream",
   "bugs": {
-    "url": "https://github.com/xiqi/react-native-live-audio-stream/issues",
-    "email": "me@imxiqi.com"
+    "url": "https://github.com/hmones/react-native-live-audio-stream/issues"
   },
   "repository": {
     "type": "git",
-    "url": "https://github.com/xiqi/react-native-live-audio-stream.git"
+    "url": "https://github.com/hmones/react-native-live-audio-stream.git"
   },
   "author": "Qi Xi <me@imxiqi.com> (https://www.imxiqi.com/)",
   "devDependencies": {
@@ -29,5 +28,18 @@
     "prettier": "^1.12.0"
   },
   "dependencies": {},
-  "peerDependencies": {}
+  "peerDependencies": {},
+  "publishConfig": {
+    "access": "public"
+  },
+  "files": [
+    "index.js",
+    "index.d.ts",
+    "RNLiveAudioStream.podspec",
+    "android/build.gradle",
+    "android/src",
+    "ios",
+    "README.md",
+    "LICENSE"
+  ]
 }
