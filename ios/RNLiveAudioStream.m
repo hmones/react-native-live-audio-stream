@@ -6,6 +6,7 @@ RCT_EXPORT_MODULE();
 
 RCT_EXPORT_METHOD(init:(NSDictionary *) options) {
     RCTLogInfo(@"[RNLiveAudioStream] init");
+    [self stopCapture];
     _recordState.mDataFormat.mSampleRate        = options[@"sampleRate"] == nil ? 44100 : [options[@"sampleRate"] doubleValue];
     _recordState.mDataFormat.mBitsPerChannel    = options[@"bitsPerSample"] == nil ? 16 : [options[@"bitsPerSample"] unsignedIntValue];
     _recordState.mDataFormat.mChannelsPerFrame  = options[@"channels"] == nil ? 1 : [options[@"channels"] unsignedIntValue];
@@ -21,6 +22,7 @@ RCT_EXPORT_METHOD(init:(NSDictionary *) options) {
 
 RCT_EXPORT_METHOD(start) {
     RCTLogInfo(@"[RNLiveAudioStream] start");
+    if (_recordState.mIsRunning) return;
     AVAudioSession *audioSession = [AVAudioSession sharedInstance];
     NSError *error = nil;
     BOOL success;
@@ -44,7 +46,12 @@ RCT_EXPORT_METHOD(start) {
         return;
     }
 
-    _recordState.mIsRunning = true;
+    // The preceding SDK/player can deactivate the shared session on stop.
+    // Category configuration alone does not reactivate microphone capture.
+    if (![audioSession setActive:YES error:&error]) {
+        [self sendEventWithName:@"error" body:error.localizedDescription ?: @"Failed to activate microphone audio session"];
+        return;
+    }
 
     OSStatus status = AudioQueueNewInput(&_recordState.mDataFormat, HandleInputBuffer, &_recordState, NULL, NULL, 0, &_recordState.mQueue);
     if (status != 0) {
@@ -54,21 +61,34 @@ RCT_EXPORT_METHOD(start) {
     }
 
     for (int i = 0; i < kNumberBuffers; i++) {
-        AudioQueueAllocateBuffer(_recordState.mQueue, _recordState.bufferByteSize, &_recordState.mBuffers[i]);
-        AudioQueueEnqueueBuffer(_recordState.mQueue, _recordState.mBuffers[i], 0, NULL);
+        status = AudioQueueAllocateBuffer(_recordState.mQueue, _recordState.bufferByteSize, &_recordState.mBuffers[i]);
+        if (status == noErr) status = AudioQueueEnqueueBuffer(_recordState.mQueue, _recordState.mBuffers[i], 0, NULL);
+        if (status != noErr) {
+            [self stopCapture];
+            [self sendEventWithName:@"error" body:[NSString stringWithFormat:@"Microphone buffer setup failed with status: %i", (int)status]];
+            return;
+        }
     }
-    AudioQueueStart(_recordState.mQueue, NULL);
+    _recordState.mIsRunning = true;
+    status = AudioQueueStart(_recordState.mQueue, NULL);
+    if (status != noErr) {
+        [self stopCapture];
+        [self sendEventWithName:@"error" body:[NSString stringWithFormat:@"AudioQueueStart failed with status: %i", (int)status]];
+    }
 }
 
 RCT_EXPORT_METHOD(stop) {
     RCTLogInfo(@"[RNLiveAudioStream] stop");
-    if (_recordState.mIsRunning) {
-        _recordState.mIsRunning = false;
+    [self stopCapture];
+}
+
+- (void)stopCapture {
+    _recordState.mIsRunning = false;
+    if (_recordState.mQueue != NULL) {
         AudioQueueStop(_recordState.mQueue, true);
-        for (int i = 0; i < kNumberBuffers; i++) {
-            AudioQueueFreeBuffer(_recordState.mQueue, _recordState.mBuffers[i]);
-        }
+        // Disposing the queue also frees all allocated queue buffers.
         AudioQueueDispose(_recordState.mQueue, true);
+        _recordState.mQueue = NULL;
     }
 }
 
@@ -99,7 +119,7 @@ void HandleInputBuffer(void *inUserData,
 
 - (void)dealloc {
     RCTLogInfo(@"[RNLiveAudioStream] dealloc");
-    AudioQueueDispose(_recordState.mQueue, true);
+    [self stopCapture];
 }
 
 @end

@@ -7,11 +7,17 @@ attribution are preserved. Native module and CocoaPods names remain `RNLiveAudio
 Install with an alias to preserve the existing JavaScript imports:
 
 ```bash
-npm install --save-exact react-native-live-audio-stream@npm:@quranlingoapp/react-native-live-audio-stream@1.1.2
+npm install --save-exact react-native-live-audio-stream@npm:@quranlingoapp/react-native-live-audio-stream@1.1.3
 ```
 
 Rebuild the native app after installation. Do not apply the old mobile
 `react-native-live-audio-stream+1.1.1.patch` to this fork.
+
+## 1.1.3
+
+- Reactivate the shared iOS audio session before starting microphone capture.
+- Report audio queue startup and buffer setup failures instead of silently failing.
+- Dispose existing capture queues before reinitializing and on stop or deallocation.
 
 ## Original documentation
 
